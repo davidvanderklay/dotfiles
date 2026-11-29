@@ -2,6 +2,8 @@ font-family = JetBrainsMono Nerd Font
 font-size = 13
 clipboard-read = allow
 clipboard-write = allow
+# io_uring waits show up as fake iowait/IO pressure on Linux; macOS ignores this.
+async-backend = epoll
 
 # Vague OLED palette
 palette = 0=#252530
