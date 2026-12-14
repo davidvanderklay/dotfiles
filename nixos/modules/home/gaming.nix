@@ -38,7 +38,21 @@ let
   # This runs that launcher in an FHS env: under nix-ld, Sunbird's LD_PRELOAD
   # loader leaves Phoenix unable to see XDG_RUNTIME_DIR and open a window.
   sunbirdHome = "${config.home.homeDirectory}/.local/share/sunbird";
-  phoenixIcon = "${config.home.homeDirectory}/.local/opt/discord-phoenix/share/icons/hicolor/256x256/apps/com.discord.libdiscord.png";
+  # Phoenix builds stopped shipping icons in 2.0.100825, so pin Papirus's.
+  phoenixIcon = pkgs.fetchurl {
+    url = "https://raw.githubusercontent.com/PapirusDevelopmentTeam/papirus-icon-theme/626182cfe885b7eb2dbb7bcae5cde6d8d1048f2f/Papirus/64x64/apps/discord.svg";
+    hash = "sha256-bWqauj67FUnXXbcZUOs/kkme0Cp/tub4YtoygFBCZwU=";
+  };
+  # Sunbird rewrites these on every launcher self-update. They start Phoenix
+  # outside the FHS env and, living in ~/.local, shadow the wrapper and entries
+  # below (~/.local/bin precedes the profile on PATH).
+  sunbirdInstallerFiles =
+    map (name: "${config.xdg.dataHome}/applications/${name}.desktop") [
+      "com.discord.libdiscord"
+      "sunbird"
+      "sunbird-gate-only"
+    ]
+    ++ [ "${config.home.homeDirectory}/.local/bin/sunbird" ];
   sunbird = pkgs.buildFHSEnv (
     pkgs.appimageTools.defaultFhsEnvArgs
     // {
@@ -90,7 +104,7 @@ in
       "com.discord.libdiscord" = {
         name = "Sunbird";
         comment = "Discord Phoenix with Sunbird";
-        exec = "sunbird %U";
+        exec = "${lib.getExe sunbird} %U";
         icon = phoenixIcon;
         categories = [
           "Network"
@@ -101,12 +115,26 @@ in
       sunbird-gate-only = {
         name = "Sunbird (access gate only)";
         comment = "Discord Phoenix past the access gate, without plugins";
-        exec = "sunbird --no-runtime %U";
+        exec = "${lib.getExe sunbird} --no-runtime %U";
         icon = phoenixIcon;
         categories = [
           "Network"
           "InstantMessaging"
         ];
+      };
+    };
+
+    systemd.user.paths.sunbird-entries = {
+      Unit.Description = "Watch for Sunbird's installer launchers";
+      Path.PathExists = sunbirdInstallerFiles;
+      Install.WantedBy = [ "paths.target" ];
+    };
+
+    systemd.user.services.sunbird-entries = {
+      Unit.Description = "Remove Sunbird's installer launchers";
+      Service = {
+        Type = "oneshot";
+        ExecStart = "${pkgs.coreutils}/bin/rm -f ${lib.escapeShellArgs sunbirdInstallerFiles}";
       };
     };
 
