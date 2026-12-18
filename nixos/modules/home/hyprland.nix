@@ -136,6 +136,10 @@ in
             force_default_wallpaper = 0,
             background_color = 0x000000,
           },
+          -- Auto HDR flips the monitor into HDR when a fullscreen Chromium/Electron
+          -- window tags itself HDR. Each flip is a full modeset: seconds of black
+          -- on entering and leaving fullscreen.
+          render = { cm_auto_hdr = 0 },
           ecosystem = {
             no_donation_nag = true,
             no_update_news = true,
