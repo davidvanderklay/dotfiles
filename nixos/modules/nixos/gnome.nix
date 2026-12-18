@@ -23,7 +23,8 @@ in
 
     services.xserver.enable = true;
 
-    services.displayManager.gdm.enable = true;
+    # mkDefault so mymod.nixos.greeter can swap GDM out.
+    services.displayManager.gdm.enable = lib.mkDefault true;
     services.desktopManager.gnome.enable = true;
 
     environment.gnome.excludePackages = [ pkgs.totem ];

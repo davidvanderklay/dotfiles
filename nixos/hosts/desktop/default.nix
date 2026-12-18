@@ -19,6 +19,8 @@
     };
 
     gnome.enable = true;
+    hyprland.enable = true;
+    greeter.enable = true;
     gaming.enable = true;
     docker.enable = true;
     android.enable = true;
@@ -36,6 +38,12 @@
     3001 # MuMix local backend
     3900 # MuMix local Garage S3 API
   ];
+
+  # Hyprland + Noctalia, picked from the login screen session menu. GNOME stays the default.
+  home-manager.users.geolan.mymod.home.hyprland = {
+    enable = true;
+    nvidia = true;
+  };
 
   services.usbmuxd.enable = true;
 

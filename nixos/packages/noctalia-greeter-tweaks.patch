@@ -1,0 +1,133 @@
+diff -ru src-a/greeter/greeter_sessions.cpp src-b/greeter/greeter_sessions.cpp
+--- a/src/greeter/greeter_sessions.cpp	2026-12-18 04:12:33.554860840 -0600
++++ b/src/greeter/greeter_sessions.cpp	2026-12-18 04:31:04.474565851 -0600
+@@ -79,10 +79,6 @@
+     std::unordered_set<std::string> seen;
+     seen.reserve(8);
+ 
+-    appendSearchDirectory(dirs, seen, std::filesystem::path("/usr/local/share") / subdir);
+-    appendSearchDirectory(dirs, seen, std::filesystem::path("/usr/share") / subdir);
+-    appendSearchDirectory(dirs, seen, std::filesystem::path("/run/current-system/sw/share") / subdir);
+-
+     const char* xdgDataDirs = std::getenv("XDG_DATA_DIRS");
+     const std::string_view xdgValue =
+         xdgDataDirs != nullptr ? std::string_view(xdgDataDirs) : std::string_view("/usr/local/share:/usr/share");
+@@ -100,6 +96,12 @@
+       start = end + 1;
+     }
+ 
++    // Scanned after XDG_DATA_DIRS so explicitly provided session entries win
++    // Name= collisions (the NixOS module passes wrapped entries there).
++    appendSearchDirectory(dirs, seen, std::filesystem::path("/usr/local/share") / subdir);
++    appendSearchDirectory(dirs, seen, std::filesystem::path("/usr/share") / subdir);
++    appendSearchDirectory(dirs, seen, std::filesystem::path("/run/current-system/sw/share") / subdir);
++
+     return dirs;
+   }
+ 
+diff -ru src-a/greeter/greeter_surface.cpp src-b/greeter/greeter_surface.cpp
+--- a/src/greeter/greeter_surface.cpp	2026-12-18 04:12:33.554860840 -0600
++++ b/src/greeter/greeter_surface.cpp	2026-12-18 04:17:08.467903915 -0600
+@@ -1149,7 +1149,8 @@
+     }
+   }
+ 
+-  const float panelWidth = std::clamp(sw * 0.32f, Style::scaled(440.0f), Style::scaled(540.0f));
++  // Narrow, GDM-like login card: it only holds an avatar and a password field.
++  const float panelWidth = std::min(sw - Style::spaceLg() * 2.0f, Style::scaled(360.0f));
+   const float rowHeight = Style::controlHeightLg();
+   const float rowGap = Style::spaceSm();
+   const float panelPadding = Style::spaceLg();
+@@ -1179,8 +1180,9 @@
+   const float sessionRowGap = rowGap;
+ 
+   const float userBlockHeight = showsUserDropdown() ? rowHeight : 0.0f;
+-  const float userPickerContentHeight = userBlockHeight + sessionRowGap + sessionRowH;
+-  const float passwordContentHeight = Style::controlHeight() + sessionRowGap + sessionRowH;
++  // Session picker lives in the bottom-right corner (see layoutCornerSessionSelector).
++  const float userPickerContentHeight = userBlockHeight;
++  const float passwordContentHeight = Style::controlHeight();
+   const float contentBlockHeight = m_passwordVisible ? passwordContentHeight : userPickerContentHeight;
+ 
+   const bool hasStatus = !m_status.empty();
+@@ -1388,9 +1390,9 @@
+     m_backButton->setVisible(false);
+   }
+ 
+-  const float sessionY = m_passwordVisible ? (contentTop + Style::controlHeight() + sessionRowGap)
+-                                           : (contentTop + userBlockHeight + sessionRowGap);
+-  layoutPanelSessionSelector(contentLeft, sessionY, contentWidth, sessionRowH);
++  (void)sessionRowGap;
++  (void)sessionRowH;
++  layoutCornerSessionSelector(ox, oy, sw, sh);
+ 
+   if (hasStatus) {
+     const float statusY = contentTop + contentBlockHeight + statusGap;
+@@ -2615,7 +2617,7 @@
+           .fill = active ? colorForRole(ColorRole::Secondary) : colorForRole(ColorRole::Surface),
+           .border = active ? colorForRole(ColorRole::Primary) : colorForRole(ColorRole::Outline),
+           .fillMode = FillMode::Solid,
+-          .radius = Style::scaledRadiusLg(),
++          .radius = Style::scaledRadius(Style::controlHeightBase * 0.5f),
+           .softness = 1.0f,
+           .borderWidth = active ? std::max(Style::borderWidth(), Style::borderWidth() * 2.0f) : Style::borderWidth(),
+       }
+@@ -2634,6 +2636,36 @@
+   }
+ }
+ 
++// GNOME-style session picker: a compact pill in the bottom-right corner,
++// left of the power buttons when they share that corner.
++void GreeterSurface::layoutCornerSessionSelector(float ox, float oy, float sw, float sh) {
++  auto* renderer = m_renderContext;
++  if (renderer == nullptr || m_sessionSelectLabel == nullptr || m_sessionSelectGlyph == nullptr) {
++    return;
++  }
++  const float h = Style::controlHeight();
++  const float margin = Style::spaceLg();
++  const float gap = Style::spaceSm();
++
++  m_sessionSelectLabel->setMaxWidth(sw);
++  m_sessionSelectLabel->measure(*renderer);
++  float w = Style::spaceMd() * 2.0f + m_sessionSelectLabel->width() + Style::spaceSm();
++  const auto chevron = renderer->measureGlyph(m_sessionSelectGlyph->codepoint(), m_sessionSelectGlyph->fontSize());
++  w += chevron.right - chevron.left;
++  if (m_sessionSelectIcon != nullptr) {
++    const auto icon = renderer->measureGlyph(m_sessionSelectIcon->codepoint(), m_sessionSelectIcon->fontSize());
++    w += icon.right - icon.left + Style::spaceSm();
++  }
++  w = std::ceil(w);
++
++  float right = ox + sw - margin;
++  if (m_powerButtonsPosition == "bottom-right") {
++    const int buttons = 2 + (m_firmwareButton != nullptr ? 1 : 0);
++    right -= static_cast<float>(buttons) * (h + gap);
++  }
++  layoutPanelSessionSelector(right - w, oy + sh - h - margin, w, h);
++}
++
+ void GreeterSurface::layoutPanelSessionSelector(float x, float y, float w, float h) {
+   auto* renderer = m_renderContext;
+   if (renderer == nullptr
+@@ -3861,8 +3893,8 @@
+     names.push_back(session.name);
+   }
+   buildMenu(
+-      names, m_selectedSession, m_sessionSelectBox, /*upward=*/false,
+-      /*rightAlign=*/false, /*zBase=*/50, m_sessionMenuPanel, m_sessionMenuRows, m_sessionMenuLabels,
++      names, m_selectedSession, m_sessionSelectBox, /*upward=*/true,
++      /*rightAlign=*/true, /*zBase=*/50, m_sessionMenuPanel, m_sessionMenuRows, m_sessionMenuLabels,
+       m_sessionMenuAreas, m_sessionMenuScroll, [this](std::size_t i) { selectSession(i); }
+   );
+ }
+diff -ru src-a/greeter/greeter_surface.h src-b/greeter/greeter_surface.h
+--- a/src/greeter/greeter_surface.h	2026-12-18 04:12:33.554860840 -0600
++++ b/src/greeter/greeter_surface.h	2026-12-18 04:13:04.931351499 -0600
+@@ -133,6 +133,7 @@
+   void layoutSelector(Box* box, Glyph* icon, Glyph* chevron, InputArea* area, float x, float y, float w, float h);
+   void layoutPanelUserSelector(float x, float y, float w, float h);
+   void layoutPanelSessionSelector(float x, float y, float w, float h);
++  void layoutCornerSessionSelector(float ox, float oy, float sw, float sh);
+   void layoutPowerButtons(float ox, float oy, float sw, float sh);
+   void
+   layoutClock(float ox, float oy, float sw, float sh, float panelX, float panelY, float panelWidth, float panelHeight);

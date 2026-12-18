@@ -1,0 +1,111 @@
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
+
+let
+  cfg = config.mymod.nixos.greeter;
+  greeter = config.services.displayManager.noctalia-greeter.package;
+  systemdCat = "${config.systemd.package}/bin/systemd-cat";
+
+  # Session entries whose output goes to the journal instead of tty1. Otherwise
+  # Hyprland's startup log and Xwayland warnings show through on the VT between
+  # the greeter closing and the desktop drawing. GDM does the same.
+  quietSessions = pkgs.runCommand "quiet-wayland-sessions" { } ''
+    mkdir -p $out/share/wayland-sessions
+    for f in ${config.services.displayManager.sessionData.desktops}/share/wayland-sessions/*.desktop; do
+      id=$(basename "$f" .desktop)
+      sed "s|^Exec=|Exec=${systemdCat} --identifier=session-$id -- |" "$f" \
+        > "$out/share/wayland-sessions/$id.desktop"
+    done
+  '';
+
+  # Blank tty1 and hide its cursor so the handover is black, and send the
+  # greeter's own startup chatter to the journal too.
+  greeterCommand = pkgs.writeShellScript "noctalia-greeter-quiet" ''
+    printf '\033[2J\033[3J\033[H\033[?25l'
+    export XDG_DATA_DIRS=${quietSessions}/share
+    exec ${systemdCat} --identifier=noctalia-greeter -- ${lib.getExe' greeter "noctalia-greeter-session"}
+  '';
+in
+{
+  options.mymod.nixos.greeter = {
+    enable = lib.mkEnableOption "greetd + noctalia-greeter in place of GDM (true black, no card, GNOME-style corner session picker)";
+
+    defaultSession = lib.mkOption {
+      type = lib.types.str;
+      default = "GNOME";
+      description = "Session preselected on boot, by its desktop entry Name= (e.g. GNOME, Hyprland).";
+    };
+  };
+
+  config = lib.mkIf cfg.enable {
+    services.displayManager.gdm.enable = false;
+
+    services.displayManager.noctalia-greeter = {
+      enable = true;
+      # Patch: session picker moves from the card to the bottom-right corner
+      # (like GDM's gear), the card narrows, and XDG_DATA_DIRS session entries
+      # take precedence so the quiet ones below win.
+      package = pkgs.noctalia-greeter.overrideAttrs (old: {
+        patches = (old.patches or [ ]) ++ [ ../../packages/noctalia-greeter-tweaks.patch ];
+      });
+
+      settings = {
+        session.default = cfg.defaultSession;
+        appearance = {
+          scheme = "Synced";
+          hide_logo = true;
+          scheme_selector_position = "hidden";
+          power_buttons_position = "bottom-right";
+          theme_mode = "dark";
+          corner_radius_scale = 0.5;
+          font_family = "Adwaita Sans";
+          palette = {
+            primary = "#ffffff";
+            on_primary = "#000000";
+            secondary = "#262626";
+            on_secondary = "#ffffff";
+            tertiary = "#d4d4d4";
+            on_tertiary = "#000000";
+            error = "#ff6b6b";
+            on_error = "#000000";
+            surface = "#000000";
+            on_surface = "#ffffff";
+            # Same as the background, so the login card has no visible box.
+            surface_variant = "#000000";
+            on_surface_variant = "#8a8a8a";
+            outline = "#000000";
+            shadow = "#000000";
+            hover = "#1c1c1c";
+            on_hover = "#ffffff";
+          };
+          wallpaper.fill_color = "#000000";
+        };
+        clock = {
+          position = "above-panel";
+          time_format = "{:%H:%M}";
+          date_format = "%A, %B %-d";
+          time_font_size = 72;
+          date_font_size = 15;
+        };
+        cursor = {
+          theme = "Bibata-Modern-Ice";
+          size = 24;
+          path = "${pkgs.bibata-cursors}/share/icons";
+        };
+        pointer.accel_profile = "flat";
+        # Above any real mode, so each display falls back to its highest refresh
+        # rate instead of the often-60Hz EDID default. 1000 is the accepted max.
+        output.refresh_rate = 1000.0;
+      };
+    };
+
+    services.greetd.settings.default_session.command = "${greeterCommand}";
+
+    # Adwaita Sans for the greeter UI.
+    fonts.packages = [ pkgs.adwaita-fonts ];
+  };
+}
