@@ -33,12 +33,6 @@ in
 {
   options.mymod.nixos.greeter = {
     enable = lib.mkEnableOption "greetd + noctalia-greeter in place of GDM (true black, no card, GNOME-style corner session picker)";
-
-    defaultSession = lib.mkOption {
-      type = lib.types.str;
-      default = "GNOME";
-      description = "Session preselected on boot, by its desktop entry Name= (e.g. GNOME, Hyprland).";
-    };
   };
 
   config = lib.mkIf cfg.enable {
@@ -54,7 +48,9 @@ in
       });
 
       settings = {
-        session.default = cfg.defaultSession;
+        # No session.default: it overrides the remembered [session].last in
+        # sync.toml, so the picker would reset on every logout. Without it the
+        # greeter preselects whatever was used last, like GDM.
         appearance = {
           scheme = "Synced";
           hide_logo = true;
@@ -97,9 +93,13 @@ in
           path = "${pkgs.bibata-cursors}/share/icons";
         };
         pointer.accel_profile = "flat";
-        # Above any real mode, so each display falls back to its highest refresh
-        # rate instead of the often-60Hz EDID default. 1000 is the accepted max.
-        output.refresh_rate = 1000.0;
+        output = {
+          # Above any real mode, so each display falls back to its highest refresh
+          # rate instead of the often-60Hz EDID default. 1000 is the accepted max.
+          refresh_rate = 1000.0;
+          # Auto scale picked 1.15 at 1440p, which upscales the UI and blurs it.
+          scale = 1.0;
+        };
       };
     };
 
