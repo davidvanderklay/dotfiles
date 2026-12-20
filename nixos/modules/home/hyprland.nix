@@ -7,6 +7,36 @@
 
 let
   cfg = config.mymod.home.hyprland;
+  colors = import ../palette.nix;
+
+  # Lock screen layout, copied from the greeter's so the two screens line up:
+  # same positions (offsets from the screen center), sizes and font.
+  screen = map lib.toInt (lib.splitString "x" cfg.resolution);
+  lockWidget = type: dy: width: height: settings: {
+    inherit type settings;
+    output = cfg.monitor;
+    cx = builtins.elemAt screen 0 / 2.0;
+    cy = builtins.elemAt screen 1 / 2.0 + dy;
+    box_width = width;
+    box_height = height;
+    rotation = 0.0;
+  };
+  lockText = color: {
+    inherit color;
+    background = false;
+    shadow = false;
+  };
+  loginBox = "lockscreen-login-box@${cfg.monitor}";
+
+  # Noctalia draws clock widgets bold; the greeter's clock is regular. This font
+  # name resolves to Adwaita Sans forced to regular weight (fontconfig rule below),
+  # which keeps the stock, cached Noctalia package.
+  clockFont = "Adwaita Sans Clock";
+
+  # Lock screen background, pinned black like the greeter whatever the desktop wallpaper is.
+  blackImage = pkgs.runCommand "black.png" { nativeBuildInputs = [ pkgs.imagemagick ]; } ''
+    magick -size 16x16 xc:${colors.surface} $out
+  '';
 in
 {
   # Hyprland + Noctalia session. Meant to sit beside GNOME: everything here only
@@ -39,9 +69,91 @@ in
   config = lib.mkIf cfg.enable {
     # No systemd service: its target is graphical-session.target, which GNOME
     # also reaches. Hyprland starts it instead.
+    xdg.configFile."fontconfig/conf.d/60-adwaita-sans-clock.conf".text = ''
+      <?xml version="1.0"?>
+      <!DOCTYPE fontconfig SYSTEM "urn:fontconfig:fonts.dtd">
+      <fontconfig>
+        <match target="pattern">
+          <test name="family"><string>${clockFont}</string></test>
+          <edit name="family" mode="assign" binding="strong"><string>Adwaita Sans</string></edit>
+          <edit name="weight" mode="assign" binding="strong"><const>regular</const></edit>
+        </match>
+      </fontconfig>
+    '';
+
     programs.noctalia = {
       enable = true;
+
       settings = {
+        # Noctalia's default palette on pure black (OLED). The greeter copies it
+        # from modules/palette.nix.
+        theme = {
+          source = "builtin";
+          builtin = "Noctalia";
+          mode = "dark";
+          pure_black_dark = true;
+        };
+        # Same font as the greeter (installed by mymod.nixos.greeter).
+        shell.font_family = "Adwaita Sans";
+
+        # Plain black lock screen with no blur, tint or transition effect.
+        lockscreen = {
+          wallpaper = "${blackImage}";
+          blurred_desktop = false;
+          blur_intensity = 0.0;
+          tint_intensity = 0.0;
+          transition = [ ];
+        };
+        lockscreen_widgets = {
+          enabled = true;
+          widget_order = [
+            "lock_time"
+            "lock_date"
+            "lock_user"
+            loginBox
+          ];
+          # Box sizes set the text size: tuned against greeter renders at 1440p.
+          # Positions match the greeter's; its avatar spot (above the name) is left empty.
+          # Noctalia copies this layout into ~/.local/state/noctalia/settings.toml
+          # on load, and that copy wins. After changing it here, delete the
+          # [lockscreen_widgets] section there while the new config is running.
+          widget = {
+            lock_time = lockWidget "clock" (-190.0) 186.0 300.0 (
+              lockText "on_surface"
+              // {
+                format = "{:%H:%M}";
+                center_text = true;
+                font_family = clockFont;
+              }
+            );
+            lock_date = lockWidget "clock" (-130.0) 400.0 16.5 (
+              lockText "on_surface_variant"
+              // {
+                format = "{:%A, %B %-d}";
+                center_text = true;
+                font_family = clockFont;
+              }
+            );
+            lock_user = lockWidget "label" 13.0 53.0 100.0 (
+              lockText "on_surface" // { title = config.home.username; }
+            );
+            ${loginBox} = lockWidget "login_box" 63.0 360.0 70.0 {
+              layout = "compact";
+              background_opacity = 0.0;
+              background_radius = 0.0;
+              input_radius = 4.0;
+              show_session_buttons = false;
+              show_media = false;
+              show_weather = false;
+              show_password_reveal = false;
+              show_keyboard_layout = false;
+              show_unlock_hint = false;
+              show_login_button = true;
+              show_caps_lock = true;
+            };
+          };
+        };
+
         # GNOME-like: network, bluetooth and media live in the control center.
         bar.default = {
           start = [ "workspaces" ];

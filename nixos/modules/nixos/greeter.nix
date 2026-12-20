@@ -7,6 +7,7 @@
 
 let
   cfg = config.mymod.nixos.greeter;
+  colors = import ../palette.nix;
   greeter = config.services.displayManager.noctalia-greeter.package;
   systemdCat = "${config.systemd.package}/bin/systemd-cat";
 
@@ -59,26 +60,29 @@ in
           theme_mode = "dark";
           corner_radius_scale = 0.5;
           font_family = "Adwaita Sans";
-          palette = {
-            primary = "#ffffff";
-            on_primary = "#000000";
-            secondary = "#262626";
-            on_secondary = "#ffffff";
-            tertiary = "#d4d4d4";
-            on_tertiary = "#000000";
-            error = "#ff6b6b";
-            on_error = "#000000";
-            surface = "#000000";
-            on_surface = "#ffffff";
+          palette = with colors; {
+            inherit
+              primary
+              on_primary
+              tertiary
+              on_tertiary
+              error
+              on_error
+              surface
+              on_surface
+              on_surface_variant
+              hover
+              on_hover
+              ;
+            # Highlighted row in the session menu.
+            secondary = surface_container_high;
+            on_secondary = on_surface;
             # Same as the background, so the login card has no visible box.
-            surface_variant = "#000000";
-            on_surface_variant = "#8a8a8a";
-            outline = "#000000";
-            shadow = "#000000";
-            hover = "#1c1c1c";
-            on_hover = "#ffffff";
+            surface_variant = surface;
+            outline = surface;
+            shadow = surface;
           };
-          wallpaper.fill_color = "#000000";
+          wallpaper.fill_color = colors.surface;
         };
         clock = {
           position = "above-panel";
