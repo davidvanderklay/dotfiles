@@ -329,7 +329,7 @@ in
         hl.bind(mod .. " + V", hl.dsp.window.float({ action = "toggle" }))
 
         hl.bind(mod .. " + U", hl.dsp.exec_cmd("ghostty"))
-        hl.bind(mod .. " + W", hl.dsp.exec_cmd("helium"))
+        hl.bind(mod .. " + W", hl.dsp.exec_cmd("ardia"))
         hl.bind(mod .. " + R", hl.dsp.exec_cmd("nautilus"))
         hl.bind(mod .. " + Space", hl.dsp.exec_cmd(ipc .. "panel-toggle launcher"))
         hl.bind(mod .. " + S", hl.dsp.exec_cmd(ipc .. "panel-toggle control-center"))

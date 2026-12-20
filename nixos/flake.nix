@@ -46,8 +46,10 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
-    helium = {
-      url = "github:schembriaiden/helium-browser-nix-flake";
+    # Upstream's own flake. Ardia marks this install as Nix-managed, so updates
+    # come from `nix flake update ardia` instead of its in-app updater.
+    ardia = {
+      url = "github:ardia-browser/ardia";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 

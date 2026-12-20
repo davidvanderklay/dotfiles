@@ -80,7 +80,7 @@ in
         Mod+Tab { toggle-overview; }
         
         Mod+U { spawn "ghostty"; }
-        Mod+W { spawn "helium"; }
+        Mod+W { spawn "ardia"; }
         Mod+R { spawn "nautilus"; }
         Mod+Space { spawn "noctalia" "msg" "panel-toggle" "launcher"; }
         

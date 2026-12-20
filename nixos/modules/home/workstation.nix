@@ -53,11 +53,11 @@ in
     xdg.mimeApps = {
       enable = true;
       defaultApplications = {
-        "text/html" = "helium.desktop";
-        "x-scheme-handler/http" = "helium.desktop";
-        "x-scheme-handler/https" = "helium.desktop";
-        "x-scheme-handler/about" = "helium.desktop";
-        "x-scheme-handler/unknown" = "helium.desktop";
+        "text/html" = "ardia.desktop";
+        "x-scheme-handler/http" = "ardia.desktop";
+        "x-scheme-handler/https" = "ardia.desktop";
+        "x-scheme-handler/about" = "ardia.desktop";
+        "x-scheme-handler/unknown" = "ardia.desktop";
         "application/pdf" = "org.gnome.Papers.desktop";
         "video/mp4" = "io.github.celluloid_player.Celluloid.desktop";
         "video/webm" = "io.github.celluloid_player.Celluloid.desktop";
@@ -83,8 +83,8 @@ in
       watch = true;
       config.keymap = [
         {
-          name = "Helium search navigation";
-          application.only = [ "/(?i)helium/" ];
+          name = "Ardia search navigation";
+          application.only = [ "/(?i)ardia/" ];
           exact_match = true;
           remap = {
             "C-n" = "Down";
@@ -213,7 +213,7 @@ in
 
       "org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/custom1" = {
         binding = "<Super>w";
-        command = "helium";
+        command = "ardia";
         name = "Browser";
       };
 

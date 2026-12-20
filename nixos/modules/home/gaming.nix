@@ -8,18 +8,7 @@
 
 let
   cfg = config.mymod.home.gaming;
-  # Adds middle-click autoscroll, which Helium disables by default.
-  # Fragile by nature: uses --replace-fail so the build breaks loudly
-  # if upstream renames the WaylandWindowDecorations flag. Fix by
-  # updating the flag strings below, not by removing --replace-fail.
-  helium = inputs.helium.packages."${pkgs.stdenv.hostPlatform.system}".default.overrideAttrs (old: {
-    postInstall = (old.postInstall or "") + ''
-      substituteInPlace $out/bin/helium \
-        --replace-fail \
-        '--enable-features=WaylandWindowDecorations' \
-        '--enable-features=WaylandWindowDecorations,HeliumMiddleClickAutoscroll'
-    '';
-  });
+  ardia = inputs.ardia.packages.${pkgs.stdenv.hostPlatform.system}.default;
   irori = inputs.irori.packages.${pkgs.stdenv.hostPlatform.system}.default;
   # nixpkgs 740730748ec2 made GTK's `-lz` link libz.so, but localsend_app's
   # rpath lacks zlib, so it fails at launch. Drop once upstream fixes it.
@@ -94,7 +83,7 @@ in
       ludusavi
       wineWow64Packages.stable
       winetricks
-      helium
+      ardia
       irori
       sunbird
     ];
