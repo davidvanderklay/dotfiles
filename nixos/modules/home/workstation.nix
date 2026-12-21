@@ -213,7 +213,9 @@ in
 
       "org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/custom1" = {
         binding = "<Super>w";
-        command = "ardia";
+        # Absolute path: GNOME puts ~/.local/bin first in PATH, where Ardia's
+        # self-installed CLI shim would otherwise win over the Nix build.
+        command = "${config.home.profileDirectory}/bin/ardia";
         name = "Browser";
       };
 

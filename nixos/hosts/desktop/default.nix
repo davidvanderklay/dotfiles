@@ -19,8 +19,6 @@
     };
 
     gnome.enable = true;
-    hyprland.enable = true;
-    greeter.enable = true;
     gaming.enable = true;
     docker.enable = true;
     android.enable = true;
@@ -39,11 +37,35 @@
     3900 # MuMix local Garage S3 API
   ];
 
-  # Hyprland + Noctalia, picked from the login screen session menu. GNOME stays the default.
-  home-manager.users.geolan.mymod.home.hyprland = {
-    enable = true;
-    nvidia = true;
-  };
+  # GDM's mutter falls back to the EDID default (60Hz) on the login screen.
+  # It reads system-wide monitor configs from XDG config dirs, so pin the
+  # panel's max refresh rate here. A user's own monitors.xml still wins.
+  environment.etc."xdg/monitors.xml".text = ''
+    <monitors version="2">
+      <configuration>
+        <layoutmode>logical</layoutmode>
+        <logicalmonitor>
+          <x>0</x>
+          <y>0</y>
+          <scale>1</scale>
+          <primary>yes</primary>
+          <monitor>
+            <monitorspec>
+              <connector>DP-1</connector>
+              <vendor>SKG</vendor>
+              <product>OLED G27P6</product>
+              <serial>0x00000000</serial>
+            </monitorspec>
+            <mode>
+              <width>2560</width>
+              <height>1440</height>
+              <rate>239.999</rate>
+            </mode>
+          </monitor>
+        </logicalmonitor>
+      </configuration>
+    </monitors>
+  '';
 
   services.usbmuxd.enable = true;
 

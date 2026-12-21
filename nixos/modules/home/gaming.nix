@@ -11,13 +11,17 @@ let
   # Turns on middle-click autoscroll. Ardia's own setting for it doesn't reach
   # the engine, so pass the Chromium feature where the launcher starts the
   # browser; a wrapper flag would stop `ardia <command>` reaching the CLI.
+  # CHROME_WRAPPER is what Chromium writes into PWA shortcuts. Unset, they run
+  # the raw engine from a pinned store path, skipping this launcher's Wayland
+  # flags: a PWA opened while Ardia is closed comes up broken.
   # --replace-fail breaks the build loudly if upstream changes that line.
-  ardia = inputs.ardia.packages.${pkgs.stdenv.hostPlatform.system}.default.overrideAttrs (old: {
+  ardia = inputs.ardia.packages.${pkgs.stdenv.hostPlatform.system}.nightly.overrideAttrs (old: {
     postInstall = (old.postInstall or "") + ''
       substituteInPlace $out/lib/ardia/ardia-launch \
         --replace-fail \
         'exec "$browser" "$@"' \
-        'exec "$browser" --enable-features=HeliumMiddleClickAutoscroll "$@"'
+        'export CHROME_WRAPPER=${config.home.profileDirectory}/bin/ardia
+        exec "$browser" --enable-features=HeliumMiddleClickAutoscroll "$@"'
     '';
   });
   irori = inputs.irori.packages.${pkgs.stdenv.hostPlatform.system}.default;
