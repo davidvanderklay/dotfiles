@@ -8,7 +8,18 @@
 
 let
   cfg = config.mymod.home.gaming;
-  ardia = inputs.ardia.packages.${pkgs.stdenv.hostPlatform.system}.default;
+  # Turns on middle-click autoscroll. Ardia's own setting for it doesn't reach
+  # the engine, so pass the Chromium feature where the launcher starts the
+  # browser; a wrapper flag would stop `ardia <command>` reaching the CLI.
+  # --replace-fail breaks the build loudly if upstream changes that line.
+  ardia = inputs.ardia.packages.${pkgs.stdenv.hostPlatform.system}.default.overrideAttrs (old: {
+    postInstall = (old.postInstall or "") + ''
+      substituteInPlace $out/lib/ardia/ardia-launch \
+        --replace-fail \
+        'exec "$browser" "$@"' \
+        'exec "$browser" --enable-features=HeliumMiddleClickAutoscroll "$@"'
+    '';
+  });
   irori = inputs.irori.packages.${pkgs.stdenv.hostPlatform.system}.default;
   # nixpkgs 740730748ec2 made GTK's `-lz` link libz.so, but localsend_app's
   # rpath lacks zlib, so it fails at launch. Drop once upstream fixes it.
