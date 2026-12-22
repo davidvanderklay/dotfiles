@@ -36,7 +36,7 @@
     enableZshIntegration = true;
 
     onActivation = {
-      cleanup = "zap";
+      cleanup = "uninstall";
       autoUpdate = true;
       upgrade = true;
     };
@@ -65,7 +65,7 @@
       "zen"
       "signal"
       "zoom"
-      "helium-browser"
+      "ardia"
       "ghostty"
       "iina"
       "font-hack-nerd-font"
