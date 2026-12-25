@@ -1,5 +1,34 @@
 { lib, pkgs, ... }:
 
+let
+  # Fast-forward only, so a pull never overwrites local work.
+  pullRepo = description: directory: {
+    inherit description;
+    wants = [ "network-online.target" ];
+    after = [ "network-online.target" ];
+    path = [
+      pkgs.git
+      pkgs.openssh
+    ];
+
+    environment = {
+      HOME = "/home/geolan";
+      GIT_TERMINAL_PROMPT = "0";
+      GIT_SSH_COMMAND = "ssh -o BatchMode=yes";
+    };
+
+    serviceConfig = {
+      Type = "oneshot";
+      User = "geolan";
+      WorkingDirectory = directory;
+      TimeoutStartSec = "2min";
+    };
+
+    script = ''
+      git pull --ff-only
+    '';
+  };
+in
 {
   imports = [
     ../../modules/nixos/core.nix
@@ -50,37 +79,22 @@
   };
 
   # Pull shared config before Home Manager activation discovers new skills.
-  systemd.services.agent-config-sync = {
-    description = "Pull shared agent configuration";
-    wants = [ "network-online.target" ];
-    after = [ "network-online.target" ];
-    path = [
-      pkgs.git
-      pkgs.openssh
-    ];
+  systemd.services.agent-config-sync =
+    pullRepo "Pull shared agent configuration" "/home/geolan/Projects/agent-config";
 
-    environment = {
-      HOME = "/home/geolan";
-      GIT_TERMINAL_PROMPT = "0";
-      GIT_SSH_COMMAND = "ssh -o BatchMode=yes";
-    };
-
-    serviceConfig = {
-      Type = "oneshot";
-      User = "geolan";
-      WorkingDirectory = "/home/geolan/Projects/agent-config";
-      TimeoutStartSec = "2min";
-    };
-
-    script = ''
-      git pull --ff-only
-    '';
-  };
+  # The upgrade builds from GitHub. This keeps the local checkout current for agents.
+  systemd.services.dotfiles-sync = pullRepo "Pull dotfiles checkout" "/home/geolan/dotfiles";
 
   # A failed pull is logged without blocking the system upgrade.
   systemd.services.nixos-upgrade = {
-    wants = [ "agent-config-sync.service" ];
-    after = [ "agent-config-sync.service" ];
+    wants = [
+      "agent-config-sync.service"
+      "dotfiles-sync.service"
+    ];
+    after = [
+      "agent-config-sync.service"
+      "dotfiles-sync.service"
+    ];
   };
 
   # Start a graphical session for the browser and Android tools after reboot.
