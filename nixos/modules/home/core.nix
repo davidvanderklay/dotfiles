@@ -160,6 +160,8 @@ in
           fzf
           ripgrep
           fd
+          file
+          poppler-utils # pdftotext
           (pkgs.writeShellScriptBin "tmux-sessionizer" (
             builtins.readFile "${configsPath}/scripts/tmux-sessionizer"
           ))
@@ -180,6 +182,8 @@ in
           wl-clipboard
           # Codex's Linux sandbox runs commands through bwrap.
           bubblewrap
+          lm_sensors
+          usbutils # lsusb
         ];
 
       # Shells source this too, so GUI apps and services that read the login
