@@ -120,6 +120,10 @@ in
   security.pam.services.sshd.enableGnomeKeyring = true;
   networking.firewall.interfaces.tailscale0.allowedTCPPorts = [ 22 ];
 
+  # Agents run unattended, so nobody is there to type a password. The docker
+  # group already gives this user root-equivalent access.
+  security.sudo.wheelNeedsPassword = false;
+
   # Android Emulator uses KVM on Linux. The firmware must also enable VT-x or AMD-V.
   users.users.geolan = {
     extraGroups = [ "kvm" ];
