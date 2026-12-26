@@ -1,0 +1,137 @@
+# Runs GUI apps on hidden, GPU-drawn Wayland screens. Each screen has its own
+# compositor, D-Bus and home folder, and is one systemd unit, so stopping the
+# unit ends everything on it. Packaged by modules/nixos/private-screen.nix.
+
+usage() {
+  cat <<'EOF'
+Run a GUI app on its own hidden screen, away from the desktop and other agents.
+
+  private-screen start COMMAND...        open COMMAND on a new screen, print its ID
+  private-screen shot ID FILE.png        screenshot
+  private-screen click ID X Y [BUTTON]   left (default), middle or right
+  private-screen scroll ID X Y up|down [STEPS]
+  private-screen type ID TEXT            type into the focused field
+  private-screen key ID KEY              such as Return, Tab, ctrl+a
+  private-screen log ID                  output of the app
+  private-screen list
+  private-screen stop ID                 always do this when you are done
+
+Coordinates are screenshot pixels. The screen is 1440x900, or $SCREEN_SIZE.
+Take a screenshot after each step, because layouts move.
+The app starts in the current folder with an empty $HOME, so build it first and
+start the built program. Start an AppImage with: appimage-run FILE
+The screen closes when the app exits.
+EOF
+}
+
+die() {
+  echo "private-screen: $*" >&2
+  exit 1
+}
+
+# Sets dir and the environment that reaches the screen of ID.
+use() {
+  [[ ${1:-} =~ ^[A-Za-z0-9]{6}$ ]] || die "expected a screen ID, see: private-screen list"
+  dir=/tmp/private-screen.$1
+  [[ -O $dir && -S $dir/run/vnc ]] || die "no screen $1"
+  export XDG_RUNTIME_DIR=$dir/run
+  WAYLAND_DISPLAY=$(<"$dir/display")
+  export WAYLAND_DISPLAY
+}
+
+start() {
+  [[ $# -gt 0 ]] || die "start needs a command"
+  command -v "$1" >/dev/null || die "command not found: $1"
+  local id pair name env=()
+  dir=$(mktemp -d /tmp/private-screen.XXXXXX)
+  id=${dir##*.}
+  # The unit would otherwise miss a dev shell's variables.
+  while IFS= read -r -d "" pair; do
+    name=${pair%%=*}
+    if [[ $name =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]]; then env+=(-E "$name"); fi
+  done < <(env -0)
+  # MemoryMax: a runaway app dies on its own screen and not with the whole box.
+  systemd-run --user --quiet --collect --same-dir --unit="private-screen-$id" \
+    -p MemoryMax=50% -p TimeoutStopSec=5 -p ExecStopPost="$0 _cleanup $dir" \
+    "${env[@]}" "$0" _session "$dir" "$@" || {
+    rm -rf "$dir"
+    die "could not start the screen"
+  }
+  for _ in {1..100}; do
+    if [[ -S $dir/run/vnc && -s $dir/display ]]; then
+      echo "$id"
+      echo "Watch from another computer: ssh -NL 5901:$dir/run/vnc $(uname -n), then open vnc://localhost:5901" >&2
+      return
+    fi
+    systemctl --user --quiet is-active "private-screen-$id" || break
+    sleep 0.1
+  done
+  journalctl --user --quiet --no-pager -o cat -n 20 -u "private-screen-$id" >&2
+  systemctl --user stop "private-screen-$id" 2>/dev/null || true
+  die "the app exited at once, or the screen did not open"
+}
+
+session() {
+  dir=$1
+  shift
+  mkdir "$dir/home"
+  mkdir -m 700 "$dir/run"
+  unset DISPLAY WAYLAND_DISPLAY XAUTHORITY DBUS_SESSION_BUS_ADDRESS SWAYSOCK
+  unset XDG_CONFIG_HOME XDG_CACHE_HOME XDG_DATA_HOME XDG_STATE_HOME
+  export HOME=$dir/home XDG_RUNTIME_DIR=$dir/run XDG_SESSION_TYPE=wayland
+  export WLR_BACKENDS=headless WLR_LIBINPUT_NO_DEVICES=1
+  # A script, because sway's config has its own quoting and variables.
+  {
+    echo "#!$BASH"
+    # shellcheck disable=SC2016
+    echo 'echo "$WAYLAND_DISPLAY" >"$XDG_RUNTIME_DIR/../display"'
+    # VNC carries the mouse too: a headless screen has none, and apps ignore
+    # clicks until one is attached. The socket is in a folder only we can open.
+    # shellcheck disable=SC2016
+    echo 'wayvnc --unix-socket "$XDG_RUNTIME_DIR/vnc" &'
+    printf '%q ' "$@"
+    printf '\nswaymsg exit\n'
+  } >"$dir/start"
+  chmod +x "$dir/start"
+  printf '%s\n' "output HEADLESS-1 resolution ${SCREEN_SIZE:-1440x900}" \
+    "default_border none" "exec $dir/start" >"$dir/sway"
+  exec dbus-run-session -- sway -c "$dir/sway"
+}
+
+cleanup() {
+  [[ $1 == /tmp/private-screen.?????? && -O $1 ]] || die "not a screen folder: $1"
+  local mount
+  for mount in "$1"/run/*; do
+    if mountpoint -q "$mount"; then fusermount3 -uz "$mount"; fi
+  done
+  rm -rf --one-file-system "$1"
+}
+
+key() {
+  local parts mods=() release=() mod
+  IFS=+ read -ra parts <<<"$1"
+  for mod in "${parts[@]:0:${#parts[@]}-1}"; do
+    mods+=(-M "$mod")
+    release+=(-m "$mod")
+  done
+  wtype -s 300 "${mods[@]}" -k "${parts[-1]}" "${release[@]}"
+}
+
+# wtype attaches a new keyboard each time. Without its -s pause, apps miss the
+# first key.
+command=${1:-help}
+shift || true
+case $command in
+  start) start "$@" ;;
+  shot) use "${1:-}" && grim "${2:?needs a file name}" ;;
+  click | scroll) use "${1:-}" && private-screen-mouse "$dir/run/vnc" "$command" "${@:2}" ;;
+  type) use "${1:-}" && wtype -s 300 -- "${2:?needs text}" ;;
+  key) use "${1:-}" && key "${2:?needs a key}" ;;
+  log) journalctl --user --no-pager -o cat -u "private-screen-${1:?needs a screen ID}" ;;
+  list) systemctl --user list-units --plain --no-legend 'private-screen-*' | sed -E 's/^private-screen-(\w+).*_session \S+ /\1  /' ;;
+  stop) systemctl --user stop "private-screen-${1:?needs a screen ID}" ;;
+  _session) session "$@" ;;
+  _cleanup) cleanup "$@" ;;
+  help | -h | --help) usage ;;
+  *) die "unknown command: $command, see: private-screen help" ;;
+esac

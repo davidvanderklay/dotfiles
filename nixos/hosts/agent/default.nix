@@ -35,6 +35,7 @@ in
     ../../modules/nixos/gnome.nix
     ../../modules/nixos/docker.nix
     ../../modules/nixos/android.nix
+    ../../modules/nixos/private-screen.nix
     ../../modules/nixos/t3-code.nix
   ]
   ++ lib.optional (builtins.pathExists ./hardware-configuration.nix) ./hardware-configuration.nix;
@@ -54,6 +55,7 @@ in
     gnome.enable = true;
     docker.enable = true;
     android.enable = true;
+    privateScreen.enable = true;
     t3Code.enable = true;
   };
 
