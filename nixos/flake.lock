@@ -198,11 +198,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1796370730,
-        "narHash": "sha256-nim2EVqhhxZl5rVMOBt8/6aU/bap2U4ZKkPg+jvfKkg=",
+        "lastModified": 1798238075,
+        "narHash": "sha256-EwrAwdOD3kXW7VQ9b7sSnHU8I9yX0p3hur65xeRhJGM=",
         "owner": "davidvanderklay",
         "repo": "limusic-nix",
-        "rev": "05b99e51affc10996f05d99b86644302458734bb",
+        "rev": "b9800d8105308b0fe1be09279b8cdf2d135a5442",
         "type": "github"
       },
       "original": {

@@ -37,6 +37,26 @@
     3900 # MuMix local Garage S3 API
   ];
 
+  # Stay reachable after an unattended reboot, such as a power cut. Lingering
+  # starts the T3 Code server before login, and GDM would otherwise suspend the
+  # machine after 15 idle minutes at the login screen.
+  users.users.geolan.linger = true;
+  services.displayManager.gdm.autoSuspend = false;
+
+  # Backup way in if T3 Code is down. SSH only accepts traffic over Tailscale.
+  services.openssh = {
+    enable = true;
+    openFirewall = false;
+    settings = {
+      PasswordAuthentication = true;
+      KbdInteractiveAuthentication = false;
+      PermitRootLogin = "no";
+    };
+  };
+  # Logging in with the password also unlocks the keyring that holds gh's token.
+  security.pam.services.sshd.enableGnomeKeyring = true;
+  networking.firewall.interfaces.tailscale0.allowedTCPPorts = [ 22 ];
+
   # GDM's mutter falls back to the EDID default (60Hz) on the login screen.
   # It reads system-wide monitor configs from XDG config dirs, so pin the
   # panel's max refresh rate here. A user's own monitors.xml still wins.

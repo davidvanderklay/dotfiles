@@ -15,7 +15,10 @@ in
   };
 
   config = lib.mkIf cfg.enable {
-    mymod.home.t3Code.enable = true;
+    mymod.home.t3Code = {
+      enable = true;
+      desktop.enable = true;
+    };
 
     home.packages = with pkgs; [
       adwaita-fonts
