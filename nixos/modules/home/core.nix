@@ -161,6 +161,7 @@ in
           ripgrep
           fd
           file
+          openssl
           poppler-utils # pdftotext
           (pkgs.writeShellScriptBin "tmux-sessionizer" (
             builtins.readFile "${configsPath}/scripts/tmux-sessionizer"
