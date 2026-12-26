@@ -105,6 +105,14 @@
         };
 
       homeManagerCommon = {
+        # nixpkgs' pname doesn't match the PyPI name, so the metadata check fails.
+        # Drop once fixed upstream.
+        nixpkgs.overlays = [
+          (_: prev: {
+            cmake-format = prev.cmake-format.overridePythonAttrs { pname = "cmakelang"; };
+          })
+        ];
+
         home-manager.useGlobalPkgs = true;
         home-manager.useUserPackages = true;
         home-manager.backupFileExtension = "before-nix";
